@@ -31,14 +31,17 @@ router.use(authenticate);
 // work across stores, so they still get everything.
 router.get('/', async (req, res) => {
   const scoped = req.user.role === 'SALES';
+  // Stores on hold are left out unless an Admin asks for them with ?held=true.
+  const showHeld = req.user.role === 'ADMIN' && req.query.held === 'true';
   const stores = await prisma.store.findMany({
     // A salesperson sees the shops they cover — plus any they added themselves.
     // Adding one does not assign it to them, so without the second clause a
     // store would vanish the instant it was saved, which reads as data loss
     // rather than as a scoping rule.
-    where: scoped
-      ? { OR: [{ id: { in: req.user.storeIds } }, { createdById: req.user.id }] }
-      : {},
+    where: {
+      ...(scoped && { OR: [{ id: { in: req.user.storeIds } }, { createdById: req.user.id }] }),
+      ...(!showHeld && { onHold: false }),
+    },
     include: { salesUsers: !scoped },
     orderBy: { name: 'asc' },
   });
@@ -310,7 +313,10 @@ router.post('/:id/pin', requireRole('ADMIN', 'MANAGER', 'SALES'), async (req, re
 
 router.patch('/:id', requireRole('ADMIN'), async (req, res) => {
   const id = Number(req.params.id);
-  const { name, address, phone } = req.body;
+  const { name, address, phone, onHold } = req.body;
+  if (onHold !== undefined && typeof onHold !== 'boolean') {
+    return res.status(400).json({ error: 'onHold must be true or false' });
+  }
   const coords = readCoords(req.body);
   if (!coords.ok) return res.status(400).json({ error: coords.error });
   const zone = readZone(req.body);
@@ -322,6 +328,7 @@ router.patch('/:id', requireRole('ADMIN'), async (req, res) => {
         ...(name !== undefined && { name }),
         ...(address !== undefined && { address }),
         ...(phone !== undefined && { phone }),
+        ...(onHold !== undefined && { onHold }),
         ...coords.data,
         ...zone.data,
         // Only when this request actually carried a pin — a rename must not

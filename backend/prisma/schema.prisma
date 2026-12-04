@@ -188,6 +188,9 @@ model Store {
   // a store nobody has placed yet. A fixed list checked by the API, not an
   // enum: renaming a zone should not need a migration.
   zone      String?
+  // On hold: hidden from the store list and every store picker until an
+  // Admin releases it. A visibility switch, not a delete — its history stays.
+  onHold    Boolean  @default(false)
   createdAt DateTime @default(now())
   // Who added it. Nullable because every store already in the table was added
   // before anyone recorded this, and those cannot be attributed after the fact.

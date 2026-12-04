@@ -102,6 +102,8 @@ Stores: **Deliver to Store**, **Direct Sale**, **Today's Stock**, **Stock Histor
 
 Every store can belong to one sales zone — **Zone 1** to **Zone 4** — picked from a dropdown on the Add Store form and the row editor, and shown under the store name in the list. The list is fixed in `backend/src/lib/storeZones.js` (and mirrored on the page): the API refuses any other value, so a typo can never become a fifth zone in the filters (`backend/test/storeZones.js`). To rename or add a zone, edit both lists; the column is plain text, so no migration is needed. The Stores page filters by zone with a dropdown beside the salesperson filter. Zone-wise sales reports are not built yet; the column is in place for them.
 
+**Putting a store on hold** hides it without deleting anything. An **Admin** taps **Hold** on the store's row: it drops out of the Stores list and every store picker that reads `GET /api/stores` (Deliver to Store, Direct Sale and the rest), with all its bills and history kept. Tick **Show stores on hold** (Admin only) to see them again, marked **On hold**, and tap **Release** to bring one back exactly as it was. It is `Store.onHold` (migration `store_on_hold`), set through `PATCH /api/stores/:id` with `{"onHold": true|false}`, which is Admin only on the server; `GET /api/stores?held=true` includes held stores for an Admin and is ignored for anyone else. A sales account assigned to a held store still has it in its own store list (that comes from the login, not from `/api/stores`).
+
 ## Store location
 
 A store is a shutter on a street, and "Anna Nagar" typed into Maps lands a driver in the middle of a neighbourhood. So a store carries a **GPS pin** — `lat`/`lng`, captured on the phone while standing outside it.
@@ -511,6 +513,7 @@ The browser is the other half, and it was missed at first. Login and `GET /api/a
 | Delete products | ✅ | ❌ | ❌ |
 | **Add** a store | ✅ | ✅ | ✅ — whoever is standing outside it can capture the pin |
 | Edit / delete a store | ✅ | ❌ | ❌ |
+| Put a store on hold / release it | ✅ | ❌ | ❌ |
 | Manage users, reset passwords | ✅ | ❌ | ❌ |
 | Change own password | ✅ | ✅ | ✅ |
 | Store list | ✅ all, with staff | ✅ all, with staff | own stores **plus any they added**, no staff names |
@@ -1018,7 +1021,7 @@ Read from the environment or `.env`. One exception worth knowing: the business's
 | GET | `/api/products` | Authenticated (cost price hidden from Sales) |
 | POST/PATCH | `/api/products`, `/api/products/:id` | Admin, Manager |
 | DELETE | `/api/products/:id` | Admin |
-| GET | `/api/stores` | Authenticated — Sales sees only its own stores, without staff names |
+| GET | `/api/stores` | Authenticated — Sales sees only its own stores, without staff names; stores on hold are left out, unless an Admin adds `?held=true` |
 | POST | `/api/stores` | Authenticated — a salesperson outside a new shop is the person best placed to capture its pin. Accepts `zone` |
 | PATCH/DELETE | `/api/stores/:id` | Admin — renaming or removing rewrites history that invoices and ledgers point at. PATCH accepts `zone`; an omitted key leaves it alone |
 | POST | `/api/stores/:id/pin` | Admin, Manager, Sales — store-scoped. Writes coordinates only; silently drops a fix coarser than 65m |

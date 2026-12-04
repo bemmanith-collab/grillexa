@@ -14,3 +14,4 @@ whatsapp/posts/
 
 # personal Claude Code permissions, not the team's
 .claude/settings.local.json
+pwa-screenshots/

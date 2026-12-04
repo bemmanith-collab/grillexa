@@ -87,6 +87,8 @@ export default function Stores() {
   const [salesId, setSalesId] = useState('');
   // '' for "any", like the salesperson filter.
   const [zoneFilter, setZoneFilter] = useState('');
+  // Admin only: stores on hold are left out of the list unless this is on.
+  const [showHeld, setShowHeld] = useState(false);
   const [geo, setGeo] = useState({ busy: false, error: '', note: '' });
   // The running GPS capture, so it can be stopped. Leaving the page — or
   // tapping Locate again — must power the chip down, not leave a 25s watch
@@ -144,7 +146,7 @@ export default function Stores() {
     setLoading(true);
     setError('');
     try {
-      const res = await client.get('/stores');
+      const res = await client.get('/stores', { params: showHeld ? { held: true } : {} });
       setStores(res.data.stores);
     } catch (err) {
       setError('Failed to load stores.');
@@ -153,8 +155,13 @@ export default function Stores() {
     }
   }
 
+  // Reloads when the admin flips "Show stores on hold".
   useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showHeld]);
+
+  useEffect(() => {
     // Its own request, not part of load(): a failure here must not take the
     // store list down with it, and the list is the reason the page exists.
     client.get('/stores/map-config').then(
@@ -298,6 +305,18 @@ export default function Stores() {
       await client.patch(`/stores/${id}`, editForm);
       setEditingId(null);
       setGeo({ busy: false, error: '', note: '' });
+      load();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to update store.');
+    }
+  }
+
+  // A visibility switch, not a delete: a held store drops out of the list and
+  // every store picker, and comes back exactly as it was when released.
+  async function handleHold(s) {
+    setError('');
+    try {
+      await client.patch(`/stores/${s.id}`, { onHold: !s.onHold });
       load();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to update store.');
@@ -581,6 +600,12 @@ export default function Stores() {
                 </option>
               ))}
             </select>
+            {isAdmin && (
+              <label className="hold-toggle">
+                <input type="checkbox" checked={showHeld} onChange={(e) => setShowHeld(e.target.checked)} />
+                Show stores on hold
+              </label>
+            )}
           </div>
         </div>
       )}
@@ -654,6 +679,7 @@ export default function Stores() {
                           {/* A line here rather than a fourth column: the
                               table already fights for width on a phone. */}
                           {s.zone && <div className="cell-muted store-zones">{s.zone}</div>}
+                          {s.onHold && <div><span className="badge badge-low">On hold</span></div>}
                         </td>
                         <td>
                           {s.address || '—'}
@@ -705,6 +731,9 @@ export default function Stores() {
                             <>
                               <button className="btn-secondary btn-sm" onClick={() => startEdit(s)}>
                                 Edit
+                              </button>
+                              <button className="btn-secondary btn-sm" onClick={() => handleHold(s)}>
+                                {s.onHold ? 'Release' : 'Hold'}
                               </button>
                               <button className="btn-danger btn-sm" onClick={() => handleDelete(s.id, s.name)}>
                                 Delete

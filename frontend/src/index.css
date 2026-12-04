@@ -1589,6 +1589,14 @@ button:disabled {
   }
 }
 
+.hold-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
 .badge-neutral {
   background: #f3f4f6;
   color: var(--text-muted);
