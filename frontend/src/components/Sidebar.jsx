@@ -51,7 +51,7 @@ const NAV = [
   { to: '/dispatches', icon: Package, label: 'Dispatches', roles: STAFF },
   { to: '/products', icon: Tag, label: 'Products', roles: STAFF },
   { to: '/stock-history', icon: ScrollText, label: 'Stock History', roles: STAFF },
-  { to: '/reports', icon: TrendingUp, label: 'Reports', roles: STAFF },
+  { to: '/reports', icon: TrendingUp, label: 'Reports', roles: 'ADMIN' },
   // Everyone: a salesperson standing outside a new shop is the person who can
   // capture its pin, so they need the page. What they can do there is still
   // narrower — see the isAdmin gates in Stores.jsx.

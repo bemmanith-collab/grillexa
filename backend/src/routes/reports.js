@@ -21,8 +21,8 @@ const { buildDeliveryWorkbook } = require('../lib/deliveryWorkbook');
 
 const router = express.Router();
 
-// Reports include financial and cross-store data, so they're limited to Admin and Manager.
-router.use(authenticate, requireRole('ADMIN', 'MANAGER'));
+// Reports include financial and cross-store data, so they're Admin only.
+router.use(authenticate, requireRole('ADMIN'));
 
 // A year at most. The window drives how many rows every query below reads, and
 // "all time" on a phone is a request nobody meant to make.

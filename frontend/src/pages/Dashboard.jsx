@@ -175,9 +175,9 @@ export default function Dashboard() {
                 <Trash2 size={15} /> Record Wastage
               </button>
               {/* The workbook is company detail, so it follows the same rule
-                  as Reports: staff only. Covers the last 30 days — the window
+                  as Reports: Admin only. Covers the last 30 days — the window
                   the trend below is drawn from, so the file matches the page. */}
-              {staff && (
+              {user.role === 'ADMIN' && (
                 <a
                   className="btn-primary btn-sm"
                   href={`/api/reports/excel?from=${daysAgoStr(29)}&to=${todayStr()}`}

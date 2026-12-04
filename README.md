@@ -473,7 +473,7 @@ Three consequences worth knowing:
 
 Every row records **who counted it** (`createdById`). An end-of-shift count belongs to a person — two people counting the same day would otherwise merge into one figure with nobody's name on it, and this is the one number in the app with no store to trace it back through.
 
-`POST /api/wastage` is open to any signed-in account including Sales, because they are the ones doing the counting. It is the only write in the app with no `assertStoreAccess` behind it — there is no store to scope to — which is exactly why authorship is recorded. `GET /api/wastage/summary` is staff-only, following Reports: your own count is yours, but what everyone together threw away is a manager's number. It totals by product, valued **at cost**, and keeps the reason split rather than flattening it: "40 units wasted" and "40 wasted, 38 of them expired" are different problems.
+`POST /api/wastage` is open to any signed-in account including Sales, because they are the ones doing the counting. It is the only write in the app with no `assertStoreAccess` behind it — there is no store to scope to — which is exactly why authorship is recorded. `GET /api/wastage/summary` is Admin only, following Reports: your own count is yours, but what everyone together threw away is a manager's number. It totals by product, valued **at cost**, and keeps the reason split rather than flattening it: "40 units wasted" and "40 wasted, 38 of them expired" are different problems.
 
 ### Assigning stores, and "all stores"
 
@@ -489,10 +489,12 @@ The browser is the other half, and it was missed at first. Login and `GET /api/a
 
 ## Roles & permissions
 
+**Reports are Admin only.** Every kind of report — the Reports page and all its tabs, the dashboard's Excel button, every `/api/reports/*` endpoint and the wastage summary — is refused to Managers and Sales on the server (`requireRole('ADMIN')` in `routes/reports.js`), and the link and route are hidden from them in the app.
+
 | Action | Admin | Manager | Sales |
 |---|:--:|:--:|:--:|
 | My Dashboard (own personal metrics) | ✅ | ✅ | ✅ |
-| Charts on Reports, Download Excel, Download PDF | ✅ | ✅ | ❌ |
+| Charts on Reports, Download Excel, Download PDF | ✅ | ❌ | ❌ |
 | Dashboard for another person, or company-wide | ✅ | ✅ | ❌ |
 | Today's Stock, Stock History | ✅ any store | ✅ any store | ✅ own stores |
 | Deliver to Store (create / edit consignment) | ✅ any | ✅ any | ✅ own stores |
@@ -500,9 +502,9 @@ The browser is the other half, and it was missed at first. Login and `GET /api/a
 | Direct Sale (create / **edit** a bill) | ✅ any | ✅ any | ✅ own stores |
 | Record wastage (per store), record returns | ✅ any | ✅ any | ✅ own stores |
 | Record end-of-shift wastage | ✅ | ✅ | ✅ — it is their shift, and the count has no store to scope |
-| View the end-of-shift wastage summary | ✅ | ✅ | ❌ |
+| View the end-of-shift wastage summary | ✅ | ❌ | ❌ |
 | See product prices | ✅ | ✅ | ❌ |
-| Reports (P&L, product sales) | ✅ | ✅ | ❌ |
+| Reports (P&L, product sales) | ✅ | ❌ | ❌ |
 | Dispatches (historical) | ✅ | ✅ | ❌ |
 | Add / edit products | ✅ | ✅ | ❌ |
 | Delete products | ✅ | ❌ | ❌ |
@@ -1033,12 +1035,12 @@ Read from the environment or `.env`. One exception worth knowing: the business's
 | GET/POST | `/api/returns` | Authenticated, store-scoped |
 | GET | `/api/dispatches`, `/api/dispatches/:id` | Admin, Manager |
 | POST | `/api/dispatches` | Admin, Manager |
-| GET | `/api/reports/summary`, `/pnl`, `/product-sales` | Admin, Manager — the last two take `?from=&to=&storeId=` (plus `?userId=` on pnl, `?productId=` on product-sales), or the older `?days=` |
-| GET | `/api/reports/analytics?from=&to=&storeId=&productId=&userId=` | Admin, Manager — every chart series in one response |
-| GET | `/api/reports/excel?from=&to=&storeId=` | Admin, Manager — six-sheet .xlsx attachment |
+| GET | `/api/reports/summary`, `/pnl`, `/product-sales` | Admin only — the last two take `?from=&to=&storeId=` (plus `?userId=` on pnl, `?productId=` on product-sales), or the older `?days=` |
+| GET | `/api/reports/analytics?from=&to=&storeId=&productId=&userId=` | Admin only — every chart series in one response |
+| GET | `/api/reports/excel?from=&to=&storeId=` | Admin only — six-sheet .xlsx attachment |
 | GET | `/api/dashboard/salesperson?userId=&date=` | Authenticated — Sales always gets its own day, whatever it asks for; `userId=N` or `userId=all` is Admin/Manager only |
 | POST | `/api/wastage` | Authenticated, any role — end-of-shift count, `{ date, lines: [{ productId, quantity, reason }] }`. No store, no cap, blanks skipped |
-| GET | `/api/wastage/summary?from=&to=` | Admin, Manager — totals by product at cost, with the reason split and who counted each row |
+| GET | `/api/wastage/summary?from=&to=` | Admin only — totals by product at cost, with the reason split and who counted each row |
 | GET | `/api/wastage/products` | Authenticated — the catalogue and the reason list the modal is built from |
 | GET | `/api/quotes/today?audience=STAFF\|CUSTOMER` | Authenticated — the day's line. Only `STAFF` is still called, by the dashboard card; bills no longer ask for `CUSTOMER` |
 | GET/POST/PATCH/DELETE | `/api/quotes`, `/api/quotes/:id` | Admin — **orphaned.** The planner page that used these was removed; they work, nothing calls them |

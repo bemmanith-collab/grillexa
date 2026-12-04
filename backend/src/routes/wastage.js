@@ -54,7 +54,7 @@ router.post('/', async (req, res) => {
 // Company-wide detail, so staff only — the same rule Reports and the Excel
 // workbook follow. A salesperson records their own count; what everyone
 // together threw away is a manager's number.
-router.get('/summary', requireRole('ADMIN', 'MANAGER'), async (req, res) => {
+router.get('/summary', requireRole('ADMIN'), async (req, res) => {
   let from;
   let to;
   try {
