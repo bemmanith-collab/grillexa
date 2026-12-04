@@ -68,9 +68,9 @@ The per-day movements (`received`, `sold`, `wastage`) *are* real: each one is a 
 
 ## Prices
 
-Unit prices are resolved **server-side from the product catalogue** (`backend/src/lib/pricing.js`), never trusted from the request. `GET /api/products` hides `price` from Sales accounts, so a Sales user's form has nothing to send back — trusting the client meant bills saved at ₹0.00 with stock correctly deducted and no error. Admin and Manager may override a price for a negotiated rate; a Sales account gets the catalogue price. Negative prices and fractional quantities are rejected.
+Unit prices are resolved **server-side** (`backend/src/lib/pricing.js`). The price box on every line starts at the catalogue price, and **every role — Admin, Manager and Sales — can change it** for a negotiated rate, on Direct Sale and Deliver to Store, in the browser and the installed app alike. A blank price means "use the catalogue"; it used to be read as `0`, which saved real bills at ₹0.00. `GET /api/products` sends the selling price to everyone and hides only `costPrice` from Sales. Negative prices and fractional quantities are rejected.
 
-**Editing a bill keeps the prices it already charged.** A correction to a phone number must not silently reprice the goods — the bill keeps its number, so a printed copy in someone's hand has to keep matching it. The old prices are read from the saved bill, never from the request, so an edit cannot smuggle a price past the Sales rule; a product added to the bill for the first time prices from the catalogue.
+**Editing a bill keeps the prices it already charged.** A correction to a phone number must not silently reprice the goods — the bill keeps its number, so a printed copy in someone's hand has to keep matching it. The old prices are read from the saved bill, never from the request, so an edit without a price keeps them; a product added to the bill for the first time prices from the catalogue.
 
 **"Reorder from Last …" is the opposite case, and repeats the order but not the price.** The shortcut on Deliver to Store and Direct Sale copies the previous document's products and quantities, then prices them from *today's* catalogue (`frontend/src/lib/reorder.js`). Carrying the old `pricePerUnit` across re-billed a repeat order at last month's price, and silently — the field looked filled in, so nobody checked it. A product with no catalogue price comes across blank, which the server reads as "use the catalogue price"; it is never sent as an explicit `0`, which the server takes as a deliberate override and would save the bill at zero. A product that has left the catalogue since is dropped and named in a warning rather than silently shrinking the order.
 
@@ -503,7 +503,8 @@ The browser is the other half, and it was missed at first. Login and `GET /api/a
 | Record wastage (per store), record returns | ✅ any | ✅ any | ✅ own stores |
 | Record end-of-shift wastage | ✅ | ✅ | ✅ — it is their shift, and the count has no store to scope |
 | View the end-of-shift wastage summary | ✅ | ❌ | ❌ |
-| See product prices | ✅ | ✅ | ❌ |
+| See and change selling prices on a bill | ✅ | ✅ | ✅ |
+| See cost prices | ✅ | ✅ | ❌ |
 | Reports (P&L, product sales) | ✅ | ❌ | ❌ |
 | Dispatches (historical) | ✅ | ✅ | ❌ |
 | Add / edit products | ✅ | ✅ | ❌ |
@@ -1014,7 +1015,7 @@ Read from the environment or `.env`. One exception worth knowing: the business's
 | GET | `/api/auth/me` | Authenticated |
 | POST | `/api/auth/change-password` | Authenticated |
 | GET/POST/PATCH/DELETE | `/api/users`, `/api/users/:id` | Admin |
-| GET | `/api/products` | Authenticated (price hidden from Sales) |
+| GET | `/api/products` | Authenticated (cost price hidden from Sales) |
 | POST/PATCH | `/api/products`, `/api/products/:id` | Admin, Manager |
 | DELETE | `/api/products/:id` | Admin |
 | GET | `/api/stores` | Authenticated — Sales sees only its own stores, without staff names |
@@ -1085,7 +1086,7 @@ Backend, twenty files:
 - `test/crash-guards.js` — malformed request bodies return 400 rather than killing the process (an unhandled rejection in an async handler exits Node on Express 4), `todayStr` is ISO and round-trips, and public signup stays gone.
 - `test/stock-cascade.js` — the ledger cascade against an in-memory Prisma stub: back-dated writes re-chain later days, moving a document between dates leaves nothing behind, and reversing a bill restores stock exactly.
 - `test/stock-rollup.js` — the all-stores sheet's arithmetic: every product gets a row even with no movement, day totals add up across stores, and consignment units come from the open consignments rather than a carried-forward balance — so the units column and the value card can't drift apart.
-- `test/pricing.js` — prices come from the catalogue, a Sales account cannot override one, an edit keeps what the bill already charged, and a product new to the bill prices from the catalogue.
+- `test/pricing.js` — prices come from the catalogue unless the line sets one (any role, Sales included), an edit keeps what the bill already charged, and a product new to the bill prices from the catalogue.
 
 - `test/consignment-list.js` — who sees which consignments, and how many: a manager or admin is never store-scoped (with or without a status filter), a Sales account always is, and the outstanding list is never truncated while the history list still is.
 - `test/dashboard.js` — the numbers people are ranked on: a return subtracts from its product rather than inflating it, a product only returned today is not a "top seller", a tie shares the higher place, a blank baseline gives no percentage instead of an invented one, and the oldest unsettled consignment is chased first.

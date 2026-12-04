@@ -78,7 +78,7 @@ router.post('/', async (req, res) => {
 
   try {
     const invoice = await prisma.$transaction(async (tx) => {
-      const preparedLines = (await resolveLines(tx, lines, req.user.role)).map((l) => ({
+      const preparedLines = (await resolveLines(tx, lines)).map((l) => ({
         productId: l.productId,
         quantity: l.quantity,
         unitPrice: l.unitPrice,

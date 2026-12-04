@@ -253,7 +253,7 @@ router.post('/', requireRole('ADMIN', 'MANAGER', 'SALES'), async (req, res) => {
 
   try {
     const sale = await prisma.$transaction(async (tx) => {
-      const preparedLines = (await resolveLines(tx, lines, req.user.role)).map(prepareLine);
+      const preparedLines = (await resolveLines(tx, lines)).map(prepareLine);
       const totalAmount = preparedLines.reduce((sum, l) => sum + (l.type === 'RETURN' ? -l.amount : l.amount), 0);
 
       // Apply stock movement for every line before writing anything: sale
@@ -427,7 +427,7 @@ router.patch('/:id', requireRole('ADMIN', 'MANAGER', 'SALES'), async (req, res) 
       // Keep charging what this bill already charged — the customer's printed
       // copy carries the same number and has to keep matching it.
       const preparedLines = (
-        await resolveLines(tx, lines, req.user.role, billedPricesOf(existing.lines))
+        await resolveLines(tx, lines, billedPricesOf(existing.lines))
       ).map(prepareLine);
       const totalAmount = preparedLines.reduce((sum, l) => sum + (l.type === 'RETURN' ? -l.amount : l.amount), 0);
 

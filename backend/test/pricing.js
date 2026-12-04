@@ -3,9 +3,8 @@
 // to keep matching it — a SALES user fixing a phone number used to reprice
 // every line to the catalogue and quietly erase a negotiated discount.
 //
-// The other half of this file is the rule that made that happen: prices come
-// from the catalogue or the saved bill, never from the request, for SALES.
-// Both directions are checked here so neither gets loosened by accident.
+// A price sent on the line wins for every role (Sales included, since
+// 04/12/2026); a blank one falls back to the saved bill, then the catalogue.
 //
 // Run: npm test (from backend/). No database: tx is faked below.
 const assert = require('assert');
@@ -29,24 +28,22 @@ const tx = {
 
 const tests = {
   'a fresh bill prices from the catalogue': async () => {
-    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 2 }], 'SALES');
+    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 2 }]);
     assert.strictEqual(line.unitPrice, 100);
   },
 
   'a SALES edit keeps what the bill already charged': async () => {
     // The bill went out at a negotiated 90; the catalogue says 100.
     const billed = billedPricesOf([{ productId: 1, unitPrice: 90 }]);
-    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 3 }], 'SALES', billed);
+    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 3 }], billed);
     assert.strictEqual(line.unitPrice, 90, 'repriced the customer to the catalogue');
     assert.strictEqual(line.quantity * line.unitPrice, 270);
   },
 
-  'a SALES edit still cannot set a price from the request': async () => {
-    // Same guard as before: the discount is honoured because it came off the
-    // saved bill, not because the client asked for it.
+  'a SALES user can set a price': async () => {
     const billed = billedPricesOf([{ productId: 1, unitPrice: 90 }]);
-    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: 1 }], 'SALES', billed);
-    assert.strictEqual(line.unitPrice, 90);
+    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: 85 }], billed);
+    assert.strictEqual(line.unitPrice, 85);
   },
 
   'a product added during an edit prices from the catalogue': async () => {
@@ -54,7 +51,6 @@ const tests = {
     const lines = await resolveLines(
       tx,
       [{ productId: 1, quantity: 1 }, { productId: 2, quantity: 1 }],
-      'SALES',
       billed
     );
     assert.strictEqual(lines[0].unitPrice, 90, 'existing line lost its price');
@@ -63,13 +59,13 @@ const tests = {
 
   'an ADMIN override still wins over the billed price': async () => {
     const billed = billedPricesOf([{ productId: 1, unitPrice: 90 }]);
-    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: 75 }], 'ADMIN', billed);
+    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: 75 }], billed);
     assert.strictEqual(line.unitPrice, 75);
   },
 
   'an ADMIN editing without sending a price keeps the billed one': async () => {
     const billed = billedPricesOf([{ productId: 1, unitPrice: 90 }]);
-    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: '' }], 'ADMIN', billed);
+    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: '' }], billed);
     assert.strictEqual(line.unitPrice, 90);
   },
 
@@ -77,20 +73,20 @@ const tests = {
     // A free line is a real thing (a replacement, a sample). `has` rather than
     // a truthiness test is what keeps 0 from falling through to the catalogue.
     const billed = billedPricesOf([{ productId: 1, unitPrice: 0 }]);
-    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1 }], 'SALES', billed);
+    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 1 }], billed);
     assert.strictEqual(line.unitPrice, 0);
   },
 
   'a negative override is still refused': async () => {
     await assert.rejects(
-      () => resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: -5 }], 'ADMIN'),
+      () => resolveLines(tx, [{ productId: 1, quantity: 1, unitPrice: -5 }]),
       /unit price must be a number of zero or more/
     );
   },
 
   'a fractional quantity is still refused': async () => {
     await assert.rejects(
-      () => resolveLines(tx, [{ productId: 1, quantity: 1.5 }], 'ADMIN'),
+      () => resolveLines(tx, [{ productId: 1, quantity: 1.5 }]),
       /whole number/
     );
   },
@@ -100,7 +96,7 @@ const tests = {
     // route maps its items into billedPricesOf exactly like this.
     const items = [{ productId: 1, pricePerUnit: 8 }];
     const billed = billedPricesOf(items.map((i) => ({ productId: i.productId, unitPrice: i.pricePerUnit })));
-    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 4 }], 'SALES', billed);
+    const [line] = await resolveLines(tx, [{ productId: 1, quantity: 4 }], billed);
     assert.strictEqual(line.unitPrice, 8, 'the edit repriced the delivery to the catalogue');
   },
 

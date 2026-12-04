@@ -99,13 +99,13 @@ const DETAIL_INCLUDE = {
 };
 
 // Validates and normalizes the delivery-line shape shared by create and edit.
-// Prices come from the catalogue via resolveLines, never from the request —
+// Prices come from the catalogue via resolveLines unless the line sets one —
 // see lib/pricing.js for why trusting the client zeroed out real revenue.
-async function parseDeliveryLines(tx, lines, role, billedPrices) {
+async function parseDeliveryLines(tx, lines, billedPrices) {
   if (!Array.isArray(lines) || lines.length === 0) {
     throw httpError(400, 'At least one line is required');
   }
-  const resolved = await resolveLines(tx, lines, role, billedPrices);
+  const resolved = await resolveLines(tx, lines, billedPrices);
   return resolved.map((l) => ({
     productId: l.productId,
     deliveredQty: l.quantity,
@@ -446,7 +446,7 @@ router.post('/', requireRole('ADMIN', 'MANAGER', 'SALES'), async (req, res) => {
   }
   let preparedItems;
   try {
-    preparedItems = await parseDeliveryLines(prisma, lines, req.user.role);
+    preparedItems = await parseDeliveryLines(prisma, lines);
   } catch (err) {
     return res.status(err.status || 400).json({ error: err.message });
   }
@@ -547,7 +547,7 @@ router.patch('/:id', requireRole('ADMIN', 'MANAGER', 'SALES'), async (req, res) 
     // ignores) repriced every line at today's catalogue, and the bill that
     // settlement later generated charged that instead of what was agreed.
     const billed = billedPricesOf(consignment.items.map((i) => ({ productId: i.productId, unitPrice: i.pricePerUnit })));
-    preparedItems = await parseDeliveryLines(prisma, lines, req.user.role, billed);
+    preparedItems = await parseDeliveryLines(prisma, lines, billed);
   } catch (err) {
     return res.status(err.status || 400).json({ error: err.message });
   }

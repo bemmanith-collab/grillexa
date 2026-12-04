@@ -13,9 +13,10 @@ router.use(authenticate);
 // The reorder threshold is gone: it only ever fed the low-stock badge, which
 // was reading a closing balance nothing maintains. The column stays in the
 // schema with its default, so no migration is needed.
-// Financial data (price, costPrice) is stripped for Sales at the API layer,
-// not just hidden in the UI, so the restriction can't be bypassed by calling
-// the API directly. costPrice is margin-sensitive so it's held to the same bar.
+// costPrice is stripped for Sales at the API layer, not just hidden in the UI,
+// so the restriction can't be bypassed by calling the API directly. The
+// selling price is sent to everyone: Sales set prices on their own bills, and
+// the line editor needs the catalogue price to start from.
 function shapeProduct(product, role) {
   const base = {
     id: product.id,
@@ -25,10 +26,8 @@ function shapeProduct(product, role) {
     // and the Products page needs it to show what it is editing.
     sortOrder: product.sortOrder,
   };
-  if (role !== 'SALES') {
-    base.price = product.price;
-    base.costPrice = product.costPrice;
-  }
+  base.price = product.price;
+  if (role !== 'SALES') base.costPrice = product.costPrice;
   return base;
 }
 
