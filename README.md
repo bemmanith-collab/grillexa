@@ -104,6 +104,8 @@ Every store can belong to one sales zone — **Zone 1** to **Zone 4** — picked
 
 **Putting a store on hold** hides it without deleting anything. An **Admin** taps **Hold** on the store's row: it drops out of the Stores list and every store picker that reads `GET /api/stores` (Deliver to Store, Direct Sale and the rest), with all its bills and history kept. Tick **Show stores on hold** (Admin only) to see them again, marked **On hold**, and tap **Release** to bring one back exactly as it was. It is `Store.onHold` (migration `store_on_hold`), set through `PATCH /api/stores/:id` with `{"onHold": true|false}`, which is Admin only on the server; `GET /api/stores?held=true` includes held stores for an Admin and is ignored for anyone else. A sales account assigned to a held store still has it in its own store list (that comes from the login, not from `/api/stores`).
 
+**Putting a user on hold** locks an account out without deleting it. An **Admin** taps **Hold** on the user's row in **Users**: they can no longer sign in ("This account is on hold. Ask an Admin.", shown only after the right password, so it never tells a stranger which emails are held), any session they already have ends on its next request (`middleware/auth.js` checks the flag on every call and clears the cookie), their phone stops receiving push notifications, and they drop out of the Users list. Every bill and record they made keeps their name. Tick **Show users on hold** to see them, marked **On hold**, and tap **Release** to restore the account exactly as it was. It is `User.onHold` (migration `user_on_hold`), set through `PATCH /api/users/:id` with `{"onHold": true|false}`; an Admin cannot hold their own account. Report and dashboard filters still list held users, because their history is still there. Tested in `backend/test/userHold.js`.
+
 ## Store location
 
 A store is a shutter on a street, and "Anna Nagar" typed into Maps lands a driver in the middle of a neighbourhood. So a store carries a **GPS pin** — `lat`/`lng`, captured on the phone while standing outside it.
@@ -515,6 +517,7 @@ The browser is the other half, and it was missed at first. Login and `GET /api/a
 | Edit / delete a store | ✅ | ❌ | ❌ |
 | Put a store on hold / release it | ✅ | ❌ | ❌ |
 | Manage users, reset passwords | ✅ | ❌ | ❌ |
+| Put a user on hold / release them | ✅ | ❌ | ❌ |
 | Change own password | ✅ | ✅ | ✅ |
 | Store list | ✅ all, with staff | ✅ all, with staff | own stores **plus any they added**, no staff names |
 
@@ -1013,11 +1016,11 @@ Read from the environment or `.env`. One exception worth knowing: the business's
 
 | Method | Path | Access |
 |---|---|---|
-| POST | `/api/auth/login` | Public — sets the session cookie, rate-limited |
+| POST | `/api/auth/login` | Public — sets the session cookie, rate-limited. 403 for an account on hold (only once the password is right) |
 | POST | `/api/auth/logout` | Public — clears the session cookie |
 | GET | `/api/auth/me` | Authenticated |
 | POST | `/api/auth/change-password` | Authenticated |
-| GET/POST/PATCH/DELETE | `/api/users`, `/api/users/:id` | Admin |
+| GET/POST/PATCH/DELETE | `/api/users`, `/api/users/:id` | Admin — GET leaves held users out unless `?held=true`; PATCH accepts `onHold` (not on your own account) |
 | GET | `/api/products` | Authenticated (cost price hidden from Sales) |
 | POST/PATCH | `/api/products`, `/api/products/:id` | Admin, Manager |
 | DELETE | `/api/products/:id` | Admin |

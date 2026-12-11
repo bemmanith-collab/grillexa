@@ -49,7 +49,11 @@ const DEFAULT_TTL_S = 3600;
 async function sendToUsers(userIds, payload, { ttlSeconds = DEFAULT_TTL_S } = {}) {
   if (!isConfigured() || !userIds.length) return { sent: 0, removed: 0 };
 
-  const subs = await prisma.pushSubscription.findMany({ where: { userId: { in: userIds } } });
+  // A held account's phone stays subscribed, but it must not keep receiving
+  // the team's news while it is locked out of the app.
+  const subs = await prisma.pushSubscription.findMany({
+    where: { userId: { in: userIds }, user: { onHold: false } },
+  });
   if (!subs.length) return { sent: 0, removed: 0 };
 
   const body = JSON.stringify(payload);

@@ -43,6 +43,12 @@ async function authenticate(req, res, next) {
   if (!user) {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
+  // Checked here, not only at login: a held account's 8-hour cookie is still
+  // valid, and the hold has to end that session now, not when it expires.
+  if (user.onHold) {
+    res.clearCookie(TOKEN_COOKIE, cookieOptions());
+    return res.status(401).json({ error: 'This account is on hold. Ask an Admin.' });
+  }
 
   // "All stores" is resolved here, once, rather than at every place that
   // filters by storeIds — and there are a dozen of those. Doing it in one place

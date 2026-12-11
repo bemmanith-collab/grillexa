@@ -27,12 +27,17 @@ export default function Users() {
   const [creating, setCreating] = useState(false);
   const [assignModal, setAssignModal] = useState(null);
   const [resetModal, setResetModal] = useState(null);
+  // Held accounts are left out of the list unless this is on.
+  const [showHeld, setShowHeld] = useState(false);
 
   async function load() {
     setLoading(true);
     setError('');
     try {
-      const [usersRes, storesRes] = await Promise.all([client.get('/users'), client.get('/stores')]);
+      const [usersRes, storesRes] = await Promise.all([
+        client.get('/users', { params: showHeld ? { held: true } : {} }),
+        client.get('/stores'),
+      ]);
       setUsers(usersRes.data.users);
       setStores(storesRes.data.stores);
     } catch (err) {
@@ -44,7 +49,8 @@ export default function Users() {
 
   useEffect(() => {
     load();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showHeld]);
 
   async function patchUser(id, payload) {
     setError('');
@@ -180,6 +186,12 @@ export default function Users() {
         <Spinner label="Loading users…" />
       ) : (
         <div className="card">
+          {/* Inside the card, not the header: header text sits on the page
+              background, which a seasonal theme can turn dark. */}
+          <label className="hold-toggle" style={{ padding: '12px 16px' }}>
+            <input type="checkbox" checked={showHeld} onChange={(e) => setShowHeld(e.target.checked)} />
+            Show users on hold
+          </label>
           <div className="table-scroll">
           <table className="data-table">
             <thead>
@@ -194,7 +206,10 @@ export default function Users() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td className="cell-strong">{u.name}</td>
+                  <td className="cell-strong">
+                    {u.name}
+                    {u.onHold && <div><span className="badge badge-low">On hold</span></div>}
+                  </td>
                   <td>{u.email}</td>
                   <td>
                     <select
@@ -231,6 +246,15 @@ export default function Users() {
                   <td className="actions-cell">
                     <button className="btn-secondary btn-sm" onClick={() => setResetModal({ id: u.id, name: u.name })}>
                       Reset Password
+                    </button>
+                    {/* Hold blocks sign-in and ends any open session; Release
+                        restores the account exactly as it was. */}
+                    <button
+                      className="btn-secondary btn-sm"
+                      disabled={u.id === currentUser.id}
+                      onClick={() => patchUser(u.id, { onHold: !u.onHold })}
+                    >
+                      {u.onHold ? 'Release' : 'Hold'}
                     </button>
                     <button
                       className="btn-danger btn-sm"

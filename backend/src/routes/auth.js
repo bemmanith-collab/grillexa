@@ -59,6 +59,11 @@ router.post('/login', async (req, res) => {
   if (!valid) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
+  // After the password check, so a stranger guessing cannot learn which
+  // emails belong to held accounts.
+  if (user.onHold) {
+    return res.status(403).json({ error: 'This account is on hold. Ask an Admin.' });
+  }
   // The token goes out as an httpOnly cookie and is deliberately NOT in the
   // response body: anything the body carries, a script on the page can read,
   // which is the exposure this change exists to remove.

@@ -36,6 +36,11 @@ model User {
   // added an hour ago is already included.
   allStores Boolean  @default(false)
 
+  // On hold: cannot sign in, any open session stops working on its next
+  // request, and the account drops out of the Users list until an Admin
+  // releases it. Not a delete — every bill they wrote keeps its name.
+  onHold    Boolean  @default(false)
+
   createdAt DateTime @default(now())
 
   stores           Store[]

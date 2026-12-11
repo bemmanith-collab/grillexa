@@ -29,7 +29,12 @@ async function validateStoreIds(storeIds) {
 router.use(authenticate, requireRole('ADMIN'));
 
 router.get('/', async (req, res) => {
-  const users = await prisma.user.findMany({ include: { stores: true }, orderBy: { createdAt: 'asc' } });
+  // Held accounts are left out unless asked for with ?held=true.
+  const users = await prisma.user.findMany({
+    where: req.query.held === 'true' ? {} : { onHold: false },
+    include: { stores: true },
+    orderBy: { createdAt: 'asc' },
+  });
   res.json({ users: users.map(sanitize) });
 });
 
@@ -79,8 +84,15 @@ router.post('/', async (req, res) => {
 
 router.patch('/:id', async (req, res) => {
   const id = Number(req.params.id);
-  const { name, email, role, storeIds, password, allStores } = req.body;
+  const { name, email, role, storeIds, password, allStores, onHold } = req.body;
 
+  if (onHold !== undefined && typeof onHold !== 'boolean') {
+    return res.status(400).json({ error: 'onHold must be true or false' });
+  }
+  // An Admin holding themselves would be signed out with nobody left to undo it.
+  if (id === req.user.id && onHold === true) {
+    return res.status(400).json({ error: 'You cannot put your own account on hold' });
+  }
   if (role && !ROLES.includes(role)) {
     return res.status(400).json({ error: `role must be one of ${ROLES.join(', ')}` });
   }
@@ -114,6 +126,7 @@ router.patch('/:id', async (req, res) => {
         ...(name !== undefined && { name }),
         ...(email !== undefined && { email }),
         ...(passwordHash !== undefined && { passwordHash }),
+        ...(onHold !== undefined && { onHold }),
         role: nextRole,
         allStores: everyStore,
         // Clearing the list when the flag goes on keeps one answer to "which
