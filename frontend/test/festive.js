@@ -8,7 +8,13 @@ const tests = {
     assert.strictEqual(indiaDate(new Date('2026-12-23T18:29:59Z')), '2026-12-23');
     assert.strictEqual(indiaDate(new Date('2026-12-23T18:30:00Z')), '2026-12-24');
     assert.strictEqual(festiveToday(new Date('2026-12-23T18:30:00Z'), ''), 'xmas-eve');
-    assert.strictEqual(festiveToday(new Date('2026-12-23T18:29:59Z'), ''), null);
+    assert.strictEqual(festiveToday(new Date('2026-12-23T18:29:59Z'), ''), 'dec');
+  },
+
+  'the December run-up is 1–23 Dec, with no line on the bill': () => {
+    for (const d of ['2026-12-01', '2026-12-04', '2026-12-23']) assert.strictEqual(festiveFor(d), 'dec', d);
+    for (const d of ['2026-11-30', '2026-12-26']) assert.strictEqual(festiveFor(d), null, d);
+    assert.strictEqual(billGreeting('2026-12-10'), null);
   },
 
   'the four days, and nothing either side': () => {
@@ -16,7 +22,7 @@ const tests = {
     assert.strictEqual(festiveFor('2026-12-25'), 'xmas');
     assert.strictEqual(festiveFor('2026-12-31'), 'nye');
     assert.strictEqual(festiveFor('2027-01-01'), 'ny');
-    for (const d of ['2026-12-23', '2026-12-26', '2026-12-30', '2027-01-02', '', null]) {
+    for (const d of ['2026-12-26', '2026-12-30', '2027-01-02', '', null]) {
       assert.strictEqual(festiveFor(d), null, String(d));
     }
   },

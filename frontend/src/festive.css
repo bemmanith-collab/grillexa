@@ -368,6 +368,539 @@ html[data-festive='ny'] .btn-primary {
   }
 }
 
+/* ---------- December diorama (1–23 Dec) ----------
+   components/LivingBackground.jsx. A night stage behind the whole app (z -2):
+   spotlight, snowy ground, pine trees, and the robot shovelling in the middle;
+   the festive snow canvas falls over it (z -1); the app sits on top. React
+   flips data-phase: shovel 4s → tired 1s → eat 2s → charged 2s.
+   Transforms and opacity only; nothing here takes the pointer. */
+
+html[data-festive='dec'] body::before,
+html[data-festive='dec'] body::after {
+  display: none;
+}
+
+html[data-festive='dec'] body {
+  background: #050d1c;
+}
+
+.dio {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(120, 160, 230, 0.28), transparent 70%),
+    linear-gradient(180deg, #08142b 0%, #0d1f3d 55%, #16305a 100%);
+  --bot: clamp(92px, 15vh, 170px);
+  --ground: 24vh;
+}
+
+/* The light pouring down from above onto the robot. */
+.dio-beam {
+  position: absolute;
+  top: -5vh;
+  left: 50%;
+  width: min(70vw, 620px);
+  height: 92vh;
+  transform: translateX(-50%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(190, 220, 255, 0.34), rgba(190, 220, 255, 0.05) 85%, transparent);
+  filter: blur(10px);
+}
+
+.dio-pool {
+  position: absolute;
+  left: 50%;
+  bottom: 2vh;
+  width: min(60vw, 520px);
+  height: 10vh;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), transparent);
+}
+
+.dio-ground {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: var(--ground);
+  border-radius: 50% 50% 0 0 / 22% 22% 0 0;
+  background:
+    radial-gradient(40% 30% at 20% 10%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(40% 30% at 80% 14%, rgba(255, 255, 255, 0.85), transparent 70%),
+    linear-gradient(180deg, #eef5f9 0%, #cfdeea 45%, #9fb7cc 100%);
+  box-shadow: 0 -6px 30px rgba(180, 210, 240, 0.35);
+}
+
+.dio-tree {
+  position: absolute;
+  bottom: calc(var(--ground) - 3vh);
+  width: calc(var(--s) * 11vh);
+  transform: translateX(-50%);
+}
+
+.dio-tree.back {
+  bottom: calc(var(--ground) - 1vh);
+  opacity: 0.75;
+  filter: blur(1px);
+}
+
+/* The robot's spot on the ground, centre stage. */
+.dio-stage {
+  position: absolute;
+  left: 50%;
+  bottom: 6vh;
+  width: 0;
+  height: 0;
+}
+
+.dio-bot {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--bot) / -2);
+  width: var(--bot);
+  aspect-ratio: 383 / 574;
+  transform-origin: 50% 100%;
+  container-type: inline-size;
+}
+
+/* Robot, shovel and fist share one box (the robot cut-out's own size), so the
+   shovel's pivot lands in the fist at every scale. */
+.bot {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  transition: transform 0.3s ease, filter 0.3s ease;
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.4));
+}
+
+.bot img {
+  position: absolute;
+  display: block;
+}
+
+.bot-body {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Held at about 60% down the handle, angled down to the robot's side. */
+.bot-shovel {
+  position: absolute;
+  left: 62.4%;
+  top: 25.3%;
+  width: 41.3%;
+  height: 82.1%;
+  transform-origin: 49.5% 60%;
+  transform: rotate(-25deg);
+  transition: transform 0.3s ease;
+}
+
+.bot .bot-shovel img {
+  position: static;
+  width: 100%;
+  height: 100%;
+}
+
+/* The load of snow riding on the blade between the scoop and the toss. */
+.bot-load {
+  position: absolute;
+  left: 14%;
+  top: 70%;
+  width: 72%;
+  height: 13%;
+  border-radius: 50% 50% 35% 35% / 80% 80% 30% 30%;
+  background: radial-gradient(ellipse at 40% 30%, #ffffff 0%, #eef5f9 55%, #c8d9e5 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+}
+
+.bot-fist {
+  left: 74.2%;
+  top: 68.6%;
+  width: 16.7%;
+  height: 11.1%;
+}
+
+/* Phase 1 — shovel, one scoop every 1.2s: the blade slides into the snow
+   while the knees bend, lifts with a load on it as the robot straightens,
+   then swings up and tosses it onto the pile, and comes back down. */
+[data-phase='shovel'] .bot-shovel { animation: bot-dig 1.2s ease-in-out infinite; }
+[data-phase='shovel'] .bot { animation: bot-lean 1.2s ease-in-out infinite; }
+[data-phase='shovel'] .bot-load { animation: bot-load 1.2s linear infinite; }
+
+@keyframes bot-dig {
+  0%, 100% { transform: rotate(-25deg); }
+  25% { transform: translate(7%, 5%) rotate(-6deg); }
+  45% { transform: translate(2%, -5%) rotate(-20deg); }
+  60% { transform: translate(4%, -9%) rotate(-62deg); }
+  78% { transform: translate(1%, -2%) rotate(-34deg); }
+}
+
+@keyframes bot-lean {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(3%) rotate(3deg) scaleY(0.95); }
+  45% { transform: translateY(-0.5%) rotate(-1deg) scaleY(1.01); }
+  60% { transform: rotate(-3.5deg); }
+  78% { transform: rotate(-1deg); }
+}
+
+@keyframes bot-load {
+  0%, 24% { opacity: 0; }
+  28%, 58% { opacity: 1; }
+  61%, 100% { opacity: 0; }
+}
+
+.dio-throw {
+  position: absolute;
+  left: 118%;
+  top: 88%;
+  width: 9cqw;
+  height: 7cqw;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+  opacity: 0;
+}
+
+.dio-throw:nth-of-type(2) { width: 6cqw; height: 6cqw; }
+.dio-throw:nth-of-type(3) { width: 4cqw; height: 4cqw; }
+
+[data-phase='shovel'] .dio-throw { animation: dio-throw 1.2s ease-out infinite; }
+[data-phase='shovel'] .dio-throw:nth-of-type(2) { animation-delay: 0.05s; }
+[data-phase='shovel'] .dio-throw:nth-of-type(3) { animation-delay: 0.1s; }
+
+@keyframes dio-throw {
+  0%, 59% { opacity: 0; transform: translate(-4cqw, -18cqw) scale(0.9); }
+  62% { opacity: 1; transform: translate(-2cqw, -24cqw) scale(1); }
+  76% { opacity: 1; transform: translate(14cqw, -30cqw) scale(1); }
+  92% { opacity: 1; transform: translate(30cqw, -6cqw) scale(0.95); }
+  100% { opacity: 0; transform: translate(34cqw, 6cqw) scale(0.8); }
+}
+
+.dio-pile {
+  position: absolute;
+  bottom: -2px;
+  left: calc(var(--bot) * 0.85);
+  width: calc(var(--bot) * 0.8);
+  height: calc(var(--bot) * 0.34);
+  border-radius: 50% 50% 10% 10% / 80% 80% 20% 20%;
+  background: radial-gradient(ellipse at 45% 25%, #ffffff 0%, #e6f0f6 55%, #bfd2e0 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+  transform-origin: 50% 100%;
+  transform: scale(1);
+}
+
+[data-phase='shovel'] .dio-pile { animation: dio-grow 4s ease-out both; }
+
+@keyframes dio-grow {
+  from { transform: scale(0.1); }
+  to { transform: scale(1); }
+}
+
+/* The energy bar over the robot's head. */
+.dio-energy {
+  position: absolute;
+  left: 24%;
+  width: 52%;
+  top: -7%;
+  height: max(8px, 6cqw);
+  border-radius: 999px;
+  background: rgba(4, 14, 30, 0.8);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 12px rgba(120, 200, 255, 0.35);
+  overflow: hidden;
+}
+
+.dio-energy-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left center;
+  background: #3ccf7a;
+  box-shadow: 0 0 10px #3ccf7a;
+}
+
+[data-phase='shovel'] .dio-energy-fill { animation: dio-drain 4s linear both; }
+[data-phase='tired'] .dio-energy-fill { transform: scaleX(0.12); background: #ff4d4f; }
+[data-phase='eat'] .dio-energy-fill { animation: dio-refill 2s ease-out both; }
+
+@keyframes dio-drain {
+  0% { transform: scaleX(1); background: #3ccf7a; }
+  55% { background: #f2c14e; }
+  100% { transform: scaleX(0.12); background: #ff4d4f; }
+}
+
+@keyframes dio-refill {
+  0%, 62% { transform: scaleX(0.12); background: #ff4d4f; }
+  78%, 100% { transform: scaleX(1); background: #3ccf7a; }
+}
+
+/* Phase 2 — tired: shovel down, head droops, tired eyes, a sweat drop. */
+[data-phase='tired'] .bot { transform: rotate(-4deg) translateY(2.5%) scaleY(0.97); filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.4)) brightness(0.8); }
+[data-phase='tired'] .bot-shovel { transform: rotate(-14deg); }
+
+.dio-sweat,
+.dio-spark,
+.dio-banana {
+  position: absolute;
+  line-height: 1;
+  opacity: 0;
+}
+
+.dio-sweat { left: 78%; top: 12%; font-size: max(16px, 16cqw); }
+.dio-spark { left: -6%; top: 2%; font-size: max(16px, 16cqw); }
+.dio-spark:nth-of-type(2) { left: 88%; top: 30%; }
+
+[data-phase='tired'] .dio-sweat { animation: dio-sweat 1s ease-out both; }
+
+@keyframes dio-sweat {
+  0% { opacity: 0; transform: translateY(0) scale(0.5); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(60%); }
+}
+
+/* Phase 3 — eat: a banana drops beside the robot, hops up to its face, gone. */
+.dio-banana {
+  left: calc(var(--bot) * -0.95);
+  bottom: 0;
+  font-size: calc(var(--bot) * 0.34);
+}
+
+[data-phase='eat'] .dio-banana { animation: dio-banana 2s ease-in-out both; }
+[data-phase='eat'] .bot { animation: bot-chew 0.22s ease-in-out 1.3s 3; }
+
+@keyframes dio-banana {
+  0% { opacity: 0; transform: translateY(-60vh) rotate(-30deg); }
+  8% { opacity: 1; }
+  35% { opacity: 1; transform: translateY(0) rotate(0deg); }
+  40% { transform: translateY(-8%) rotate(0deg); }
+  45%, 52% { opacity: 1; transform: translateY(0); }
+  66% { opacity: 1; transform: translate(calc(var(--bot) * 0.8), calc(var(--bot) * -0.95)) scale(0.8); }
+  72%, 100% { opacity: 0; transform: translate(calc(var(--bot) * 0.8), calc(var(--bot) * -0.95)) scale(0.2); }
+}
+
+@keyframes bot-chew {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03, 0.96); }
+}
+
+/* Phase 4 — charged: hops, sparkles, the bar glowing green. */
+[data-phase='charged'] .dio-bot { animation: dio-hop 0.7s ease-in-out infinite; }
+[data-phase='charged'] .bot-shovel { transform: rotate(-40deg); }
+[data-phase='charged'] .dio-spark { animation: dio-twinkle 0.9s ease-in-out infinite; }
+[data-phase='charged'] .dio-spark:nth-of-type(2) { animation-delay: 0.45s; }
+
+@keyframes dio-hop {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-16%); }
+}
+
+@keyframes dio-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.5); }
+  50% { opacity: 1; transform: scale(1.2) rotate(20deg); }
+}
+
+/* Opening shot, once per tab: the whole stage seen inside a glass case,
+   then the camera moves in until the case is gone. */
+.dio-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  border: 2px solid rgba(220, 240, 255, 0.55);
+  box-shadow: inset 0 0 80px rgba(200, 230, 255, 0.18), 0 0 40px rgba(150, 200, 255, 0.25);
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.14) 0%, transparent 30%, transparent 70%, rgba(255, 255, 255, 0.08) 100%);
+  opacity: 0;
+}
+
+.dio-pre {
+  transform: scale(0.58) translateY(-6%);
+  border-radius: 28px;
+}
+
+.dio-pre .dio-glass {
+  opacity: 1;
+}
+
+.dio-run {
+  animation: dio-zoom 1.8s cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+.dio-run .dio-glass {
+  animation: dio-glass 1.8s ease-in both;
+}
+
+@keyframes dio-zoom {
+  from { transform: scale(0.58) translateY(-6%); border-radius: 28px; }
+  to { transform: scale(1); border-radius: 0; }
+}
+
+@keyframes dio-glass {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* The sign-in card waits out the opening shot, then fades up as the camera
+   arrives. */
+html[data-dio-intro='pre'] .auth-shell {
+  opacity: 0;
+}
+
+html[data-dio-intro='run'] .auth-shell {
+  animation: dio-card 1.8s ease-out both;
+}
+
+@keyframes dio-card {
+  0%, 65% { opacity: 0; transform: translateY(16px) scale(0.97); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Wide but short screens (most laptops): there is no room under the login
+   card, so the robot works beside it instead of behind it. */
+@media (min-width: 900px) and (max-height: 800px) {
+  .dio-stage,
+  .dio-pool {
+    left: calc(50% + 290px);
+  }
+}
+
+/* Installed app on a phone: the scene stands on the tab bar, not under it. */
+@media (max-width: 720px) and (display-mode: standalone) {
+  .dio {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The sign-in card floats above the robot as frosted glass, like the case. */
+html[data-festive='dec'] .auth-page {
+  align-items: flex-start;
+  padding-top: 4vh;
+}
+
+html[data-festive='dec'] .auth-form {
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+html[data-festive='dec'] .auth-form h1 {
+  color: #fff;
+}
+
+html[data-festive='dec'] .auth-subtitle,
+html[data-festive='dec'] .auth-form label {
+  color: rgba(235, 245, 255, 0.92);
+}
+
+html[data-festive='dec'] .auth-form input {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* A tap on bare background: a burst of snow where the finger landed. */
+.snow-puffs {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.snow-puff {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.snow-puff i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+  animation: snow-puff 0.75s ease-out forwards;
+}
+
+@keyframes snow-puff {
+  from { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); }
+  to { opacity: 0; transform: rotate(var(--a)) translateX(34px) scale(0.3); }
+}
+
+/* The greeting's circle: the same robot shovelling in a tiny diorama. */
+.dec-avatar {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25), inset 0 0 0 3px rgba(255, 255, 255, 0.9);
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(150, 190, 255, 0.4), transparent 70%),
+    linear-gradient(180deg, #0b1a36, #18325c);
+}
+
+.dec-avatar-ground {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 30%;
+  border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+  background: linear-gradient(180deg, #eef5f9, #bcd0df);
+}
+
+.dec-avatar-bot {
+  position: absolute;
+  left: 27%;
+  bottom: 6%;
+  width: 40%;
+  aspect-ratio: 383 / 574;
+}
+
+.dec-avatar i {
+  position: absolute;
+  top: -8px;
+  left: var(--x);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.9;
+  animation: dec-avatar-snow var(--s) linear var(--d) infinite;
+}
+
+@keyframes dec-avatar-snow {
+  from { transform: translate(0, 0); }
+  to { transform: translate(-10px, 150px); }
+}
+
+.festive-banner.dec {
+  background: linear-gradient(120deg, #0f5a46, #13785a);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.festive-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.festive-countdown small {
+  font-family: var(--font-body, inherit);
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
 /* ---------- Installed app on a phone: the mascot stands above the tab bar ---------- */
 
 @media (max-width: 720px) and (display-mode: standalone) {
@@ -379,6 +912,11 @@ html[data-festive='ny'] .btn-primary {
 /* ---------- Calm and print ---------- */
 
 @media (prefers-reduced-motion: reduce) {
+  .dio,
+  .dio *,
+  .auth-shell,
+  .snow-puff i,
+  .dec-avatar i,
   .festive-bulb,
   html[data-festive='nye'] .btn-primary {
     animation: none;
@@ -391,6 +929,8 @@ html[data-festive='ny'] .btn-primary {
 
 @media print {
   .festive-layer,
+  .dio,
+  .snow-puffs,
   .festive-lights {
     display: none;
   }

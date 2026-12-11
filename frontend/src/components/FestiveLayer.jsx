@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { festiveToday, festiveCopy, festiveYear, indiaDate } from '../lib/festive';
+import LivingBackground from './LivingBackground';
 
 // Christmas Eve, Christmas Day, New Year's Eve and New Year's Day: the day's
 // look switches on by itself (India time) and off at the next midnight.
@@ -86,7 +87,7 @@ function Lights() {
   );
 }
 
-const MODE = { 'xmas-eve': 'snow', xmas: 'heavy', nye: 'fireworks', ny: 'dawn' };
+const MODE = { dec: 'snow', 'xmas-eve': 'snow', xmas: 'heavy', nye: 'fireworks', ny: 'dawn' };
 const FIRE = ['#f2c14e', '#ff8a4c', '#ffffff', '#c9a7ff', '#79c7ff'];
 
 // Snow, fireworks or rising specks of morning light. Fewer particles on a
@@ -138,8 +139,11 @@ function Sky({ mode }) {
       parts = Array.from({ length: n }, () => ({
         x: Math.random() * w,
         y: Math.random() * h,
-        r: 1 + Math.random() * 2.4,
-        s: 0.3 + Math.random() * 0.9,
+        // Parallax: a bigger flake is nearer, so it falls faster and sways wider.
+        ...(() => {
+          const r = 1 + Math.random() * 2.4;
+          return { r, s: 0.25 + (r - 1) * 0.4 + Math.random() * 0.2 };
+        })(),
         wob: Math.random() * Math.PI * 2,
       }));
       if (mode === 'fireworks') for (let i = 0; i < 3; i++) burst(true);
@@ -168,7 +172,7 @@ function Sky({ mode }) {
         for (const p of parts) {
           if (!still) {
             p.wob += 0.02;
-            p.x += Math.sin(p.wob) * 0.3;
+            p.x += Math.sin(p.wob) * 0.12 * p.r;
             if (mode === 'dawn') {
               p.y -= p.s * 0.35;
               if (p.y < -6) {
@@ -239,11 +243,24 @@ const GIFT = (
   </svg>
 );
 
+// Whole days from today (India time) to 25 December.
+function daysToChristmas() {
+  const today = indiaDate();
+  return Math.round((Date.parse(`${today.slice(0, 4)}-12-25`) - Date.parse(today)) / 86_400_000);
+}
+
 // The banner at the top of My Dashboard on a festive day.
 export function FestiveBanner() {
   const copy = useFestiveCopy();
   if (!copy) return null;
-  const mark = copy.day === 'xmas-eve' ? STAR : copy.day === 'xmas' ? GIFT : copy.year;
+  const left = copy.day === 'dec' ? daysToChristmas() : 0;
+  const mark =
+    copy.day === 'dec' ? (
+      <span className="festive-countdown">
+        {left}
+        <small>{left === 1 ? 'day to go' : 'days to go'}</small>
+      </span>
+    ) : copy.day === 'xmas-eve' ? STAR : copy.day === 'xmas' ? GIFT : copy.year;
   return (
     <div className={`festive-banner ${copy.day}`} role="note">
       <div className="festive-banner-text">
@@ -270,6 +287,9 @@ export default function FestiveLayer({ day }) {
           </div>
         )}
       </div>
+      {/* Outside .festive-layer: that layer is a z-index -1 stacking context,
+          and on phones the buddy has to rise above the cards. */}
+      {day === 'dec' && <LivingBackground />}
       {christmas && <Lights />}
     </>,
     document.body

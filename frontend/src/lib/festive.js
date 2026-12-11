@@ -11,7 +11,8 @@ const DAYS = {
   '01-01': 'ny',
 };
 
-export const FESTIVE_KEYS = Object.values(DAYS);
+// 'dec' is the run-up: every day from 1 to 23 December.
+export const FESTIVE_KEYS = [...Object.values(DAYS), 'dec'];
 
 // 'YYYY-MM-DD' in India time.
 export function indiaDate(now = new Date()) {
@@ -26,7 +27,9 @@ export function indiaDate(now = new Date()) {
 // The festive day a 'YYYY-MM-DD' date falls on, or null.
 export function festiveFor(isoDate) {
   if (!isoDate) return null;
-  return DAYS[String(isoDate).slice(5, 10)] || null;
+  const md = String(isoDate).slice(5, 10);
+  if (DAYS[md]) return DAYS[md];
+  return md >= '12-01' && md <= '12-23' ? 'dec' : null;
 }
 
 // Today's festive day. `?festive=<key>` previews one (and `?festive=off`
@@ -58,6 +61,14 @@ export function festiveCopy(key, year) {
         login: 'Happy Christmas Eve! Log in to manage your stores.',
         greet: '🎄 Happy Christmas Eve from Grillexa!',
         greetPlain: 'Happy Christmas Eve from Grillexa!',
+      };
+    case 'dec':
+      // No greet: the season has no line on the bill, only the four days do.
+      return {
+        hello: 'The Christmas season is here',
+        title: 'The Christmas season is here',
+        detail: 'Keep the energy up — every delivery counts this month.',
+        login: 'The Christmas season is here! Log in to manage your stores.',
       };
     case 'xmas':
       return {
@@ -109,5 +120,5 @@ export function billGreeting(isoDate, { plain = false } = {}) {
   const key = festiveFor(isoDate);
   if (!key) return null;
   const copy = festiveCopy(key, Number(String(isoDate).slice(0, 4)));
-  return plain ? copy.greetPlain : copy.greet;
+  return (plain ? copy.greetPlain : copy.greet) || null;
 }

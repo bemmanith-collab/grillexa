@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import logo from '../assets/grillexa-logo.png';
 import { useFestiveCopy } from './FestiveLayer';
+import { AnimatedAvatar } from './LivingBackground';
 
 const GREETING_MS = 3000;
 
@@ -28,9 +29,9 @@ export default function GreetingOverlay() {
   return (
     <div className="modal-backdrop" onClick={clearGreeting}>
       <div className="modal greeting-modal" role="status">
-        <img src={logo} alt="" className="greeting-logo" />
+        {festive?.day === 'dec' ? <AnimatedAvatar /> : <img src={logo} alt="" className="greeting-logo" />}
         <h2>{greeting}</h2>
-        <p>{festive ? festive.greet : 'Greetings from Grillexa 🥗'}</p>
+        <p>{festive?.greet || festive?.hello || 'Greetings from Grillexa 🥗'}</p>
       </div>
     </div>
   );
