@@ -103,7 +103,7 @@ router.get('/salesperson', async (req, res) => {
       // A shop has a handful of staff, so one unfiltered read is cheaper than
       // a second round trip to name the people in the ranking — and it doubles
       // as the list behind the admin's "viewing" picker.
-      prisma.user.findMany({ select: { id: true, name: true, role: true }, orderBy: { name: 'asc' } }),
+      prisma.user.findMany({ select: { id: true, name: true, role: true, onHold: true }, orderBy: { name: 'asc' } }),
       // Ranking is company-wide by definition: it is the comparison.
       prisma.sale.groupBy({ by: ['createdById'], where: { date }, _sum: { totalAmount: true } }),
       companyWide ? prisma.store.count() : Promise.resolve(0),
@@ -128,7 +128,9 @@ router.get('/salesperson', async (req, res) => {
 
   const salesToday = sumSales(sales);
   const names = new Map(users.map((u) => [u.id, u.name]));
-  const board = buildLeaderboard(dayTotals, names, viewedId);
+  // A held account is out of the team: off the ranking and the picker.
+  const held = new Set(users.filter((u) => u.onHold).map((u) => u.id));
+  const board = buildLeaderboard(dayTotals, names, viewedId).filter((r) => !held.has(r.userId));
   const overdue = overdueList(pending, date, SETTLE_GRACE_DAYS);
 
   res.json({
@@ -138,7 +140,7 @@ router.get('/salesperson', async (req, res) => {
       ? { id: null, name: 'Everyone', isSelf: false }
       : { id: viewed.id, name: viewed.name, isSelf: viewed.id === req.user.id },
     // Only staff get the picker; a SALES account has nothing to switch to.
-    people: staff ? users.map((u) => ({ id: u.id, name: u.name, role: u.role })) : [],
+    people: staff ? users.filter((u) => !u.onHold).map((u) => ({ id: u.id, name: u.name, role: u.role })) : [],
     visits: {
       visited: visited.size,
       // 0 means "no stores assigned", not "visited none of none" — the page

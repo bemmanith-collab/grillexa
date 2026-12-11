@@ -42,7 +42,7 @@ router.get('/', async (req, res) => {
       ...(scoped && { OR: [{ id: { in: req.user.storeIds } }, { createdById: req.user.id }] }),
       ...(!showHeld && { onHold: false }),
     },
-    include: { salesUsers: !scoped },
+    include: { salesUsers: !scoped && { where: { onHold: false } } },
     orderBy: { name: 'asc' },
   });
   res.json({

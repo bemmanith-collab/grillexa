@@ -103,10 +103,13 @@ async function loadCore({ from, to, storeId, productId, userId }) {
     }),
     prisma.store.findMany({
       where: storeId ? { id: storeId } : {},
-      select: { id: true, name: true, address: true, salesUsers: { select: { id: true, name: true } } },
+      select: { id: true, name: true, address: true, salesUsers: { where: { onHold: false }, select: { id: true, name: true } } },
       orderBy: { name: 'asc' },
     }),
     prisma.user.findMany({
+      // Held accounts are left out of every per-person list. Their past sales
+      // still count in the totals: the money was real.
+      where: { onHold: false },
       select: { id: true, name: true, role: true, stores: { select: { id: true } } },
       orderBy: { name: 'asc' },
     }),
@@ -138,7 +141,10 @@ router.get('/analytics', async (req, res) => {
   // complete either way.
   const byStore = sumLinesBy(lines, (l) => l.sale.storeId, (l) => storeNames.get(l.sale.storeId) || 'Unknown');
   const byProduct = sumLinesBy(lines, (l) => l.productId, (l) => l.product.name);
-  const byPerson = sumLinesBy(lines, (l) => l.sale.createdById, (l) => names.get(l.sale.createdById) || 'Unknown');
+  // `names` holds active accounts only, so this drops held people's bars.
+  const byPerson = sumLinesBy(lines, (l) => l.sale.createdById, (l) => names.get(l.sale.createdById)).filter((r) =>
+    names.has(r.id)
+  );
 
   res.json({
     from: isoDay(from),
@@ -556,7 +562,7 @@ async function loadDelivery(query) {
       where: { consignmentId: null, date: { gte: from, lte: to }, ...scope('createdById') },
       select: { number: true, totalAmount: true, createdAt: true, editedAt: true, store: { select: { name: true } }, createdBy: person },
     }),
-    prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.user.findMany({ where: { onHold: false }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   ]);
 
   const bills = [

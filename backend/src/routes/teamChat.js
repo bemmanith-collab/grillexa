@@ -239,7 +239,7 @@ router.post('/:id/pin', requireModerator, async (req, res) => {
 // somebody who could act on it.
 router.get('/members', requireMembership, async (req, res) => {
   const members = await prisma.teamChatMember.findMany({
-    where: { isActive: true },
+    where: { isActive: true, user: { onHold: false } },
     include: { user: senderSelect, addedBy: { select: { name: true } } },
     orderBy: { joinedAt: 'asc' },
   });
@@ -258,7 +258,7 @@ router.get('/members', requireMembership, async (req, res) => {
 
   if (req.moderator) {
     const inRoom = new Set(members.map((m) => m.userId));
-    const all = await prisma.user.findMany({ ...senderSelect, orderBy: { name: 'asc' } });
+    const all = await prisma.user.findMany({ where: { onHold: false }, ...senderSelect, orderBy: { name: 'asc' } });
     payload.canAdd = all.filter((u) => !inRoom.has(u.id));
   }
 
