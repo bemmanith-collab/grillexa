@@ -53,7 +53,7 @@ const tests = {
     const [row] = r.rows;
     assert.strictEqual(row.source, 'DIRECT');
     assert.deepStrictEqual(row.cells[1], {
-      delivered: 12, sold: 12, returned: 2, exchanged: 1, pending: 0, revenue: 60, cost: 36, loss: 9,
+      delivered: 12, sold: 12, returned: 2, damaged: 0, exchanged: 1, pending: 0, revenue: 60, cost: 36, loss: 9,
     });
     assert.strictEqual(row.profit, 15);
   },
@@ -118,6 +118,18 @@ tests['a delivery today with nothing settled yet is delivered and pending, not s
   const r = buildStoreSheet({ consignmentItems: [item(1, 2, sprouts, 12, 0, 0, 10)] });
   const [row] = r.rows;
   assert.deepStrictEqual([row.delivered, row.pending, row.sold, row.revenue], [12, 12, 0, 0]);
+};
+
+tests['damaged is the part of returned that came back damaged, from settlements and direct bills'] = () => {
+  const it = item(1, 2, sprouts, 10, 6, 3, 10);
+  const directDamaged = { ...line(1, 1, banana, 2, 0, 'RETURN'), reason: 'DAMAGED' };
+  const r = buildStoreSheet({
+    consignmentItems: [it],
+    settlementLines: [{ ...settled(it), damagedQty: 1 }],
+    directLines: [directDamaged, line(1, 1, banana, 1, 0, 'RETURN')],
+  });
+  assert.deepStrictEqual([r.totals.returned, r.totals.damaged], [6, 3]);
+  assert.strictEqual(r.stores[0].damaged, 3);
 };
 
 let failed = 0;

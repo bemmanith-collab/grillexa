@@ -480,6 +480,8 @@ model ConsignmentItem {
   deliveredQty  Int
   soldQty       Int         @default(0)
   returnedQty   Int         @default(0)
+  // Of returnedQty, how much came back damaged (a subset, never extra).
+  damagedQty    Int         @default(0)
   pricePerUnit  Float
   // deliveredQty * pricePerUnit — the consignment's face value, not revenue.
   // Revenue is only recognized on the Sale a Settlement generates.
@@ -521,7 +523,11 @@ model SettlementLine {
   consignmentItemId Int
   consignmentItem   ConsignmentItem @relation(fields: [consignmentItemId], references: [id])
   soldQty           Int             @default(0)
+  // Everything that came back this pass, unsold and damaged together.
   returnedQty       Int             @default(0)
+  // The damaged part of returnedQty; booked as a DAMAGED Return, the rest
+  // as CONSIGNMENT_UNSOLD.
+  damagedQty        Int             @default(0)
 }
 
 // Map loads drawn and geocoding requests answered this month, against the

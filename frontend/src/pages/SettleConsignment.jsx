@@ -34,23 +34,26 @@ function asSaleBill(settlement, consignment) {
             type: 'SALE',
           };
         }),
-      // What the store handed back unsold: on the bill so both sides can
-      // check it, at zero because nobody is charged for it. Same shape as
-      // GET /sales/:id gives a settlement bill, so the Sales page matches.
-      ...settlement.lines
-        .filter((l) => l.returnedQty > 0)
-        .map((l) => {
-          const item = consignment.items.find((i) => i.id === l.consignmentItemId);
-          return {
-            id: `unsold-${l.id}`,
+      // What the store handed back unsold or damaged: on the bill so both
+      // sides can check it, at zero because nobody is charged for it. Same
+      // shape as GET /sales/:id gives a settlement bill, so the Sales page matches.
+      ...settlement.lines.flatMap((l) => {
+        const item = consignment.items.find((i) => i.id === l.consignmentItemId);
+        return [
+          ['unsold', l.returnedQty, 'CONSIGNMENT_UNSOLD'],
+          ['damaged', l.damagedQty, 'DAMAGED'],
+        ]
+          .filter(([, qty]) => qty > 0)
+          .map(([key, qty, reason]) => ({
+            id: `${key}-${l.id}`,
             product: l.product,
-            quantity: l.returnedQty,
+            quantity: qty,
             unitPrice: item?.pricePerUnit || 0,
             amount: 0,
             type: 'RETURN',
-            reason: 'CONSIGNMENT_UNSOLD',
-          };
-        }),
+            reason,
+          }));
+      }),
     ],
   };
 }
@@ -67,7 +70,7 @@ function SettleForm({ consignment, existingSettlement, onClose, onSettled }) {
     if (!isEdit) return consignment.items;
     return consignment.items.map((item) => {
       const line = existingSettlement.lines.find((l) => l.consignmentItemId === item.id);
-      return { ...item, remainingQty: item.remainingQty + (line?.soldQty || 0) + (line?.returnedQty || 0) };
+      return { ...item, remainingQty: item.remainingQty + (line?.soldQty || 0) + (line?.returnedQty || 0) + (line?.damagedQty || 0) };
     });
   }, [consignment.items, isEdit, existingSettlement]);
 
@@ -79,6 +82,7 @@ function SettleForm({ consignment, existingSettlement, onClose, onSettled }) {
         consignmentItemId: i.id,
         soldQty: line?.soldQty ? String(line.soldQty) : '',
         returnedQty: line?.returnedQty ? String(line.returnedQty) : '',
+        damagedQty: line?.damagedQty ? String(line.damagedQty) : '',
       };
     })
   );
@@ -100,7 +104,7 @@ function SettleForm({ consignment, existingSettlement, onClose, onSettled }) {
     for (const r of rows) {
       const item = effectiveItems.find((i) => i.id === r.consignmentItemId);
       if (!item) continue;
-      const excess = (Number(r.soldQty) || 0) + (Number(r.returnedQty) || 0) - item.remainingQty;
+      const excess = (Number(r.soldQty) || 0) + (Number(r.returnedQty) || 0) + (Number(r.damagedQty) || 0) - item.remainingQty;
       if (excess > 0) over.set(item.id, excess);
     }
     return over;
@@ -121,10 +125,11 @@ function SettleForm({ consignment, existingSettlement, onClose, onSettled }) {
         consignmentItemId: r.consignmentItemId,
         soldQty: Number(r.soldQty) || 0,
         returnedQty: Number(r.returnedQty) || 0,
+        damagedQty: Number(r.damagedQty) || 0,
       }))
-      .filter((l) => l.soldQty > 0 || l.returnedQty > 0);
+      .filter((l) => l.soldQty > 0 || l.returnedQty > 0 || l.damagedQty > 0);
     if (lines.length === 0) {
-      setError('Enter a sold or returned quantity for at least one product.');
+      setError('Enter a sold, returned or damaged quantity for at least one product.');
       return;
     }
     if (overCommitted.size > 0) {
@@ -150,7 +155,7 @@ function SettleForm({ consignment, existingSettlement, onClose, onSettled }) {
         <h3>{isEdit ? `Edit ${existingSettlement.settlementNo}` : `Settle ${consignment.consignmentNo}`}</h3>
         <p className="modal-help">
           {consignment.store} · delivered {formatDate(consignment.deliveredAt)} ·{' '}
-          {isEdit ? "correct what was actually sold and what's coming back unsold" : "enter what actually sold and what's coming back unsold"}
+          {isEdit ? "correct what was actually sold and what's coming back unsold or damaged" : "enter what actually sold and what's coming back unsold or damaged"}
         </p>
 
         {error && <div className="form-error">{error}</div>}
@@ -169,6 +174,7 @@ function SettleForm({ consignment, existingSettlement, onClose, onSettled }) {
                   <th>Remaining</th>
                   <th>Sold Qty</th>
                   <th>Returned Qty</th>
+                  <th>Damaged Qty</th>
                 </tr>
               </thead>
               <tbody>
@@ -200,6 +206,17 @@ function SettleForm({ consignment, existingSettlement, onClose, onSettled }) {
                           className="line-input"
                           value={row.returnedQty}
                           onChange={(e) => updateRow(item.id, { returnedQty: e.target.value })}
+                          disabled={item.remainingQty === 0}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          max={item.remainingQty}
+                          className="line-input"
+                          value={row.damagedQty}
+                          onChange={(e) => updateRow(item.id, { damagedQty: e.target.value })}
                           disabled={item.remainingQty === 0}
                         />
                       </td>

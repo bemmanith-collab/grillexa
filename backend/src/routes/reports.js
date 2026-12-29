@@ -193,7 +193,7 @@ router.get('/excel', async (req, res) => {
         storeId: true,
         createdById: true,
         store: { select: { name: true } },
-        items: { select: { deliveredQty: true, soldQty: true, returnedQty: true, totalValue: true } },
+        items: { select: { deliveredQty: true, soldQty: true, returnedQty: true, damagedQty: true, totalValue: true } },
       },
       orderBy: { deliveredAt: 'asc' },
     }),
@@ -320,6 +320,7 @@ router.get('/excel', async (req, res) => {
         deliveredQty: delivered,
         soldQty: sold,
         returnedQty: returned,
+        damagedQty: c.items.reduce((s, i) => s + i.damagedQty, 0),
         openQty: delivered - sold - returned,
         value: c.items.reduce((s, i) => s + i.totalValue, 0),
       };

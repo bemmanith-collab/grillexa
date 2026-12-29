@@ -106,7 +106,7 @@ function buildDeliveryWorkbook(report) {
     [
       { header: 'Store', key: 'label' },
       qty('delivered', 'Delivered'), qty('sold', 'Sold'), qty('returned', 'Returned'),
-      qty('exchanged', 'Exchanged'), qty('pending', 'Pending'),
+      qty('damaged', 'of which damaged'), qty('exchanged', 'Exchanged'), qty('pending', 'Pending'),
       money('revenue', 'Made'), money('cost', 'Cost'), money('loss', 'Loss'), money('profit', 'Profit'),
       { header: 'Return rate', key: 'returnRatePct', numFmt: PERCENT },
     ],

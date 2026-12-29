@@ -15,7 +15,8 @@
 // has no cost snapshot); add one if costs change often enough to matter.
 
 function blank() {
-  return { delivered: 0, sold: 0, returned: 0, exchanged: 0, pending: 0, revenue: 0, cost: 0, loss: 0 };
+  // damaged is the part of returned that came back damaged, never extra.
+  return { delivered: 0, sold: 0, returned: 0, damaged: 0, exchanged: 0, pending: 0, revenue: 0, cost: 0, loss: 0 };
 }
 
 function add(target, m) {
@@ -73,6 +74,7 @@ function buildStoreSheet({ consignmentItems = [], settlementLines = [], directLi
     const m = blank();
     m.sold = l.soldQty;
     m.returned = l.returnedQty;
+    m.damaged = l.damagedQty || 0;
     m.revenue = l.soldQty * it.pricePerUnit;
     m.cost = l.soldQty * unitCost;
     m.loss = l.returnedQty * unitCost;
@@ -94,6 +96,7 @@ function buildStoreSheet({ consignmentItems = [], settlementLines = [], directLi
     const m = blank();
     if (l.type === 'RETURN') {
       m.returned = l.quantity;
+      if (l.reason === 'DAMAGED') m.damaged = l.quantity;
       m.revenue = -l.amount; // older bills credited the return; new ones are 0
       m.loss = l.quantity * unitCost;
     } else if (l.type === 'EXCHANGE') {

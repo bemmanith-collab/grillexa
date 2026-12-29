@@ -208,7 +208,7 @@ export default function DeliveryReport({ from, to, storeId, userId }) {
   const sum = (f) => rows.reduce((s, r) => s + r[f], 0);
   const t = {
     revenue: sum('revenue'), cost: sum('cost'), loss: sum('loss'), sold: sum('sold'), returned: sum('returned'),
-    exchanged: sum('exchanged'), pending: sum('pending'), delivered: sum('delivered'),
+    damaged: sum('damaged'), exchanged: sum('exchanged'), pending: sum('pending'), delivered: sum('delivered'),
   };
   t.profit = t.revenue - t.cost - t.loss;
   t.rate = t.sold + t.returned ? (t.returned / (t.sold + t.returned)) * 100 : null;
@@ -255,7 +255,7 @@ export default function DeliveryReport({ from, to, storeId, userId }) {
         {[
           [formatCurrency(t.revenue), 'Money made', `${t.sold} units sold`],
           [formatCurrency(t.profit), 'Profit after losses', `cost of goods ${formatCurrency(t.cost)}`],
-          [formatCurrency(t.loss), 'Loss', `${t.returned} returned, ${t.exchanged} exchanged`],
+          [formatCurrency(t.loss), 'Loss', `${t.returned} returned (${t.damaged} damaged), ${t.exchanged} exchanged`],
           [pct(t.rate), 'Return rate', 'of settled goods'],
           [`${t.pending} units`, 'Pending', 'delivered, not settled'],
         ].map(([v, l, h]) => (
@@ -518,7 +518,7 @@ export default function DeliveryReport({ from, to, storeId, userId }) {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Store</th><th>Delivered</th><th>Sold</th><th>Returned</th><th>Exchanged</th><th>Pending</th>
+                <th>Store</th><th>Delivered</th><th>Sold</th><th>Returned</th><th>Damaged</th><th>Exchanged</th><th>Pending</th>
                 <th>Made</th><th>Cost</th><th>Loss</th><th>Profit</th><th>Return rate</th>
               </tr>
             </thead>
@@ -526,7 +526,7 @@ export default function DeliveryReport({ from, to, storeId, userId }) {
               {pageOf(data.stores, storePage).map((s) => (
                 <tr key={s.id}>
                   <td className="cell-strong">{s.label}</td>
-                  <td>{s.delivered}</td><td>{s.sold}</td><td>{s.returned}</td><td>{s.exchanged}</td><td>{s.pending}</td>
+                  <td>{s.delivered}</td><td>{s.sold}</td><td>{s.returned}</td><td>{s.damaged}</td><td>{s.exchanged}</td><td>{s.pending}</td>
                   <td>{formatCurrency(s.revenue)}</td><td>{formatCurrency(s.cost)}</td>
                   <td className={s.loss ? 'text-danger' : undefined}>{formatCurrency(s.loss)}</td>
                   <td className={s.profit < 0 ? 'text-danger' : undefined}>{formatCurrency(s.profit)}</td>

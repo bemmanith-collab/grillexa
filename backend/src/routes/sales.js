@@ -173,18 +173,23 @@ router.get('/latest/:storeId', async (req, res) => {
 // charged, never stored as SaleLines (they would count as sales returns in
 // every report). Display only — the total stays the saved totalAmount.
 function unsoldReturnLines(settlement) {
-  return (settlement?.lines || [])
-    .filter((l) => l.returnedQty > 0)
-    .map((l) => ({
-      id: `unsold-${l.id}`,
-      productId: l.consignmentItem.productId,
-      product: l.consignmentItem.product?.name,
-      quantity: l.returnedQty,
-      unitPrice: l.consignmentItem.pricePerUnit,
-      amount: 0,
-      type: 'RETURN',
-      reason: 'CONSIGNMENT_UNSOLD',
-    }));
+  return (settlement?.lines || []).flatMap((l) =>
+    [
+      { key: 'unsold', quantity: l.returnedQty - l.damagedQty, reason: 'CONSIGNMENT_UNSOLD' },
+      { key: 'damaged', quantity: l.damagedQty, reason: 'DAMAGED' },
+    ]
+      .filter((r) => r.quantity > 0)
+      .map((r) => ({
+        id: `${r.key}-${l.id}`,
+        productId: l.consignmentItem.productId,
+        product: l.consignmentItem.product?.name,
+        quantity: r.quantity,
+        unitPrice: l.consignmentItem.pricePerUnit,
+        amount: 0,
+        type: 'RETURN',
+        reason: r.reason,
+      }))
+  );
 }
 
 router.get('/:id', async (req, res) => {

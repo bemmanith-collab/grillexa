@@ -25,6 +25,7 @@ function shapeItem(item) {
     deliveredQty: item.deliveredQty,
     soldQty: item.soldQty,
     returnedQty: item.returnedQty,
+    damagedQty: item.damagedQty,
     remainingQty: item.deliveredQty - item.soldQty - item.returnedQty,
     pricePerUnit: item.pricePerUnit,
     totalValue: item.totalValue,
@@ -46,7 +47,10 @@ function shapeSettlement(settlement) {
       consignmentItemId: l.consignmentItemId,
       product: l.consignmentItem?.product?.name,
       soldQty: l.soldQty,
-      returnedQty: l.returnedQty,
+      // The column holds everything that came back; the API splits it so the
+      // form's Returned and Damaged fields round-trip.
+      returnedQty: l.returnedQty - l.damagedQty,
+      damagedQty: l.damagedQty,
     })),
   };
 }
@@ -188,10 +192,11 @@ async function applySettlement(tx, { consignment, preparedLines, normalizedDate,
   }
 
   let settlementId = existingSettlementId ?? null;
-  const settlementLineData = preparedLines.map(({ item, soldQty, returnedQty }) => ({
+  const settlementLineData = preparedLines.map(({ item, soldQty, returnedQty, damagedQty = 0 }) => ({
     consignmentItemId: item.id,
     soldQty,
     returnedQty,
+    damagedQty,
   }));
   if (existingSettlementId) {
     await tx.settlementLine.deleteMany({ where: { settlementId: existingSettlementId } });
@@ -224,26 +229,33 @@ async function applySettlement(tx, { consignment, preparedLines, normalizedDate,
     settlementId = numbered.id;
   }
 
-  const returnedLines = preparedLines.filter((l) => l.returnedQty > 0);
-  if (returnedLines.length > 0) {
-    await tx.return.createMany({
-      data: returnedLines.map(({ item, returnedQty }) => ({
+  // returnedQty is everything that came back; damagedQty is the part of it
+  // that came back damaged, logged under its own reason so reports can tell
+  // a damaged pack from one that simply did not sell.
+  const returnRows = preparedLines.flatMap(({ item, returnedQty, damagedQty = 0 }) =>
+    [
+      { quantity: returnedQty - damagedQty, reason: 'CONSIGNMENT_UNSOLD' },
+      { quantity: damagedQty, reason: 'DAMAGED' },
+    ]
+      .filter((r) => r.quantity > 0)
+      .map((r) => ({
+        ...r,
         date: normalizedDate,
         storeId: consignment.storeId,
         productId: item.productId,
-        quantity: returnedQty,
-        reason: 'CONSIGNMENT_UNSOLD',
         reference: consignment.consignmentNo,
         createdById: userId,
         settlementId,
-      })),
-    });
+      }))
+  );
+  if (returnRows.length > 0) {
+    await tx.return.createMany({ data: returnRows });
   }
 
-  for (const { item, soldQty, returnedQty } of preparedLines) {
+  for (const { item, soldQty, returnedQty, damagedQty = 0 } of preparedLines) {
     await tx.consignmentItem.update({
       where: { id: item.id },
-      data: { soldQty: { increment: soldQty }, returnedQty: { increment: returnedQty } },
+      data: { soldQty: { increment: soldQty }, returnedQty: { increment: returnedQty }, damagedQty: { increment: damagedQty } },
     });
   }
 
@@ -299,7 +311,11 @@ async function reverseSettlement(tx, { consignment, settlement }) {
   for (const line of settlement.lines) {
     await tx.consignmentItem.update({
       where: { id: line.consignmentItemId },
-      data: { soldQty: { decrement: line.soldQty }, returnedQty: { decrement: line.returnedQty } },
+      data: {
+        soldQty: { decrement: line.soldQty },
+        returnedQty: { decrement: line.returnedQty },
+        damagedQty: { decrement: line.damagedQty },
+      },
     });
   }
 }
@@ -636,11 +652,12 @@ router.post('/:id/settle', requireRole('ADMIN', 'MANAGER', 'SALES'), async (req,
     }
     const sold = Number(line.soldQty) || 0;
     const returned = Number(line.returnedQty) || 0;
-    if (sold < 0 || returned < 0) {
-      return res.status(400).json({ error: 'soldQty and returnedQty cannot be negative' });
+    const damaged = Number(line.damagedQty) || 0;
+    if (sold < 0 || returned < 0 || damaged < 0) {
+      return res.status(400).json({ error: 'soldQty, returnedQty and damagedQty cannot be negative' });
     }
-    if (sold === 0 && returned === 0) {
-      return res.status(400).json({ error: 'Each line needs a positive soldQty or returnedQty' });
+    if (sold === 0 && returned === 0 && damaged === 0) {
+      return res.status(400).json({ error: 'Each line needs a positive soldQty, returnedQty or damagedQty' });
     }
   }
 
@@ -671,14 +688,18 @@ router.post('/:id/settle', requireRole('ADMIN', 'MANAGER', 'SALES'), async (req,
       return res.status(400).json({ error: `Consignment item ${line.consignmentItemId} does not belong to this consignment` });
     }
     const soldQty = Number(line.soldQty) || 0;
-    const returnedQty = Number(line.returnedQty) || 0;
+    // API returnedQty is unsold only; the stored returnedQty is everything
+    // that came back (unsold + damaged), which is what stock and the
+    // qty-bounds CHECK constraint care about.
+    const damagedQty = Number(line.damagedQty) || 0;
+    const returnedQty = (Number(line.returnedQty) || 0) + damagedQty;
     const remaining = item.deliveredQty - item.soldQty - item.returnedQty;
     if (soldQty + returnedQty > remaining) {
       return res.status(400).json({
         error: `${soldQty + returnedQty} exceeds the ${remaining} still remaining for this item — it was already delivered ${item.deliveredQty}, with ${item.soldQty} sold and ${item.returnedQty} returned in earlier settlements`,
       });
     }
-    preparedLines.push({ item, soldQty, returnedQty });
+    preparedLines.push({ item, soldQty, returnedQty, damagedQty });
   }
 
   try {
@@ -739,11 +760,12 @@ router.patch('/:id/settlements/:settlementId', requireRole('ADMIN', 'MANAGER', '
     }
     const sold = Number(line.soldQty) || 0;
     const returned = Number(line.returnedQty) || 0;
-    if (sold < 0 || returned < 0) {
-      return res.status(400).json({ error: 'soldQty and returnedQty cannot be negative' });
+    const damaged = Number(line.damagedQty) || 0;
+    if (sold < 0 || returned < 0 || damaged < 0) {
+      return res.status(400).json({ error: 'soldQty, returnedQty and damagedQty cannot be negative' });
     }
-    if (sold === 0 && returned === 0) {
-      return res.status(400).json({ error: 'Each line needs a positive soldQty or returnedQty' });
+    if (sold === 0 && returned === 0 && damaged === 0) {
+      return res.status(400).json({ error: 'Each line needs a positive soldQty, returnedQty or damagedQty' });
     }
   }
 
@@ -789,7 +811,8 @@ router.patch('/:id/settlements/:settlementId', requireRole('ADMIN', 'MANAGER', '
           throw httpError(400, `Consignment item ${line.consignmentItemId} does not belong to this consignment`);
         }
         const soldQty = Number(line.soldQty) || 0;
-        const returnedQty = Number(line.returnedQty) || 0;
+        const damagedQty = Number(line.damagedQty) || 0;
+        const returnedQty = (Number(line.returnedQty) || 0) + damagedQty;
         const remaining = item.deliveredQty - item.soldQty - item.returnedQty;
         if (soldQty + returnedQty > remaining) {
           throw httpError(
@@ -797,7 +820,7 @@ router.patch('/:id/settlements/:settlementId', requireRole('ADMIN', 'MANAGER', '
             `${soldQty + returnedQty} exceeds the ${remaining} still remaining for this item once this settlement's own quantities are backed out`
           );
         }
-        preparedLines.push({ item, soldQty, returnedQty });
+        preparedLines.push({ item, soldQty, returnedQty, damagedQty });
       }
 
       await applySettlement(tx, {

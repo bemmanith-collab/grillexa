@@ -105,7 +105,7 @@ async function checkNegatives(from, to) {
       LEFT JOIN (
         SELECT "storeId", "productId", date, SUM(quantity) AS qty
         FROM "Return"
-        WHERE reason = 'CONSIGNMENT_UNSOLD'
+        WHERE reason = 'CONSIGNMENT_UNSOLD' OR "settlementId" IS NOT NULL
         GROUP BY "storeId", "productId", date
       ) r ON r."storeId" = e."storeId"
         AND r."productId" = e."productId"

@@ -178,6 +178,7 @@ function buildWorkbook(report) {
       { header: 'Delivered qty', key: 'deliveredQty', numFmt: INT },
       { header: 'Sold qty', key: 'soldQty', numFmt: INT },
       { header: 'Returned qty', key: 'returnedQty', numFmt: INT },
+      { header: 'of which damaged', key: 'damagedQty', numFmt: INT },
       { header: 'Unsettled qty', key: 'openQty', numFmt: INT },
       { header: 'Value (₹)', key: 'value', numFmt: MONEY },
     ],
